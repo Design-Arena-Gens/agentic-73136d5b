@@ -1,0 +1,147 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// SQLite lacks native enums; using strings for statuses/types.
+
+model Sport {
+  id           Int           @id @default(autoincrement())
+  name         String        @unique
+  slug         String        @unique
+  competitions Competition[]
+  teams        Team[]
+}
+
+model Competition {
+  id       Int      @id @default(autoincrement())
+  name     String
+  slug     String   @unique
+  sportId  Int
+  sport    Sport    @relation(fields: [sportId], references: [id])
+  seasons  Season[]
+  fixtures Fixture[]
+}
+
+model Season {
+  id             Int          @id @default(autoincrement())
+  name           String
+  startDate      DateTime
+  endDate        DateTime
+  competitionId  Int
+  competition    Competition  @relation(fields: [competitionId], references: [id])
+  fixtures       Fixture[]
+}
+
+model Team {
+  id       Int     @id @default(autoincrement())
+  name     String
+  slug     String  @unique
+  sportId  Int
+  sport    Sport   @relation(fields: [sportId], references: [id])
+  players  Player[]
+  homeFixtures Fixture[] @relation("homeTeam")
+  awayFixtures Fixture[] @relation("awayTeam")
+}
+
+model Player {
+  id      Int    @id @default(autoincrement())
+  name    String
+  country String?
+  teamId  Int?
+  team    Team?  @relation(fields: [teamId], references: [id])
+}
+
+model Venue {
+  id      Int    @id @default(autoincrement())
+  name    String
+  city    String?
+  country String?
+  fixtures Fixture[]
+}
+
+model Fixture {
+  id            Int           @id @default(autoincrement())
+  competitionId Int
+  competition   Competition    @relation(fields: [competitionId], references: [id])
+  seasonId      Int?
+  season        Season?        @relation(fields: [seasonId], references: [id])
+  homeTeamId    Int
+  homeTeam      Team           @relation("homeTeam", fields: [homeTeamId], references: [id])
+  awayTeamId    Int
+  awayTeam      Team           @relation("awayTeam", fields: [awayTeamId], references: [id])
+  startTime     DateTime
+  venueId       Int?
+  venue         Venue?         @relation(fields: [venueId], references: [id])
+  status        String         @default("SCHEDULED")
+  markets       Market[]
+  mappings      EventMapping[]
+}
+
+model Bookmaker {
+  id        Int            @id @default(autoincrement())
+  name      String         @unique
+  slug      String         @unique
+  events    ExternalEvent[]
+  mappings  EventMapping[]
+  markets   Market[]
+}
+
+model ExternalEvent {
+  id           Int       @id @default(autoincrement())
+  bookmakerId  Int
+  bookmaker    Bookmaker @relation(fields: [bookmakerId], references: [id])
+  externalId   String    // bookmaker event id
+  name         String
+  startTime    DateTime
+  mappings     EventMapping[]
+
+  @@unique([bookmakerId, externalId])
+}
+
+model EventMapping {
+  id              Int            @id @default(autoincrement())
+  fixtureId       Int
+  fixture         Fixture        @relation(fields: [fixtureId], references: [id])
+  bookmakerId     Int
+  bookmaker       Bookmaker      @relation(fields: [bookmakerId], references: [id])
+  externalEventId Int?
+  externalEvent   ExternalEvent? @relation(fields: [externalEventId], references: [id])
+  status          String         @default("PENDING")
+  confidence      Float          @default(0.0)
+
+  @@unique([fixtureId, bookmakerId])
+}
+
+model Market {
+  id          Int         @id @default(autoincrement())
+  fixtureId   Int
+  fixture     Fixture     @relation(fields: [fixtureId], references: [id])
+  bookmakerId Int
+  bookmaker   Bookmaker   @relation(fields: [bookmakerId], references: [id])
+  type        String
+  line        Float?
+  status      String      @default("OPEN")
+  selections  Selection[]
+}
+
+model Selection {
+  id        Int     @id @default(autoincrement())
+  marketId  Int
+  market    Market  @relation(fields: [marketId], references: [id])
+  name      String
+  code      String
+  prices    Price[]
+}
+
+model Price {
+  id           Int       @id @default(autoincrement())
+  selectionId  Int
+  selection    Selection @relation(fields: [selectionId], references: [id])
+  decimal      Float
+  createdAt    DateTime  @default(now())
+}
